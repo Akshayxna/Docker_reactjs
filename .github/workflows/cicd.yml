@@ -8,14 +8,14 @@ on:
 
 jobs:
   build-scan-push:
-    runs-on: ubuntu:latest
+    runs-on: ubuntu-latest
 
     steps:
       - name: checkout code
         uses: actions/checkout@v4
         with:
-          fetch_depth: 0
-      
+          fetch-depth: 0
+
       - name: Setup nodejs 16
         uses: actions/setup-node@v4
         with:
@@ -30,7 +30,7 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}        
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
       - name: Configure Docker for HTTP Nexus registry
         run: |
@@ -42,7 +42,7 @@ jobs:
         with:
           registry: ${{ secrets.NEXUS_URL }}
           username: ${{ secrets.NEXUS_USERNAME }}
-          password: ${{ secrets.NEXUS_PASSWORD }}
+          password: ${{ secrets.NEXUS_PASSWORD }}
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
