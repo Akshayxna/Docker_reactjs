@@ -1,0 +1,81 @@
+name: React cicd pipeline
+
+on:
+  push:
+    branches:
+      - master
+      - main
+
+jobs:
+  build-scan-push:
+    runs-on: ubuntu:latest
+
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch_depth: 0
+      
+      - name: Setup nodejs 16
+        uses: actions/setup-node@v4
+        with:
+          node-version: "16"
+
+      - name: Install dependencies and run unit tests
+        run: |
+          npm install
+          CI=true npm test
+
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}        
+
+      - name: Configure Docker for HTTP Nexus registry
+        run: |
+          echo "{\"insecure-registries\": [\"${{ secrets.NEXUS_URL }}\"]}" | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+
+      - name: Log in to Nexus Docker Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.NEXUS_URL }}
+          username: ${{ secrets.NEXUS_USERNAME }}
+          password: ${{ secrets.NEXUS_PASSWORD }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Docker image to Nexus and Docker Hub
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.NEXUS_URL }}/react-web:${{ github.sha }}
+            ${{ secrets.NEXUS_URL }}/react-web:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/react-web:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/react-web:latest
+
+  deploy:
+    needs: build-scan-push
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy via SSH to EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/node-project
+            git pull origin master
+            export IMAGE_TAG=${{ github.sha }}
+            docker compose pull
+            docker compose up -d
+            docker image prune -f
