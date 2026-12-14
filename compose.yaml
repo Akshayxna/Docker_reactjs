@@ -1,0 +1,9 @@
+services:
+  web:
+    image: react-web:v1
+    build: .
+    container_name: react-web
+    ports:
+      - "80:80"
+    restart: unless-stopped
+
