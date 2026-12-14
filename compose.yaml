@@ -1,6 +1,6 @@
 services:
   web:
-    image: react-web:v1
+    image: akshaykrishna2810/react-web:${IMAGE_TAG:-latest}
     build: .
     container_name: react-web
     ports:
